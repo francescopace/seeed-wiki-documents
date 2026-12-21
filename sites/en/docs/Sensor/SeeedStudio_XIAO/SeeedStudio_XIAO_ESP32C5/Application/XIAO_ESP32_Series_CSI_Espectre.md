@@ -1,8 +1,8 @@
 ---
-description: Motion detection system based on Wi-Fi spectre analysis (CSI), with native Home Assistant integration via ESPHome.
-title: Deploying Espectre on Seeed Studio XIAO ESP32 Series with ESPHome
+description: Detect motion with Wi-Fi Channel State Information on a Seeed Studio XIAO ESP32 and send motion events to Home Assistant with ESPHome.
+title: Deploying ESPectre on the Seeed Studio XIAO ESP32 series with ESPHome
 keywords:
-  - Espectre
+  - ESPectre
   - XIAO
   - ESPHome
   - WiFi
@@ -10,226 +10,199 @@ image: https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image1.webp
 slug: /xiao-esp32--series-espresense
 sku: 100010048,113991254,113991114, 113991054
 last_update:
-  date: 01/26/2026
-  author: Carla Guo
+  date: 12/21/2026
+  author: Francesco Pace
 createdAt: '2026-01-26'
-updatedAt: '2026-01-26'
+updatedAt: '2026-12-21'
 url: https://wiki.seeedstudio.com/xiao-esp32--series-espresense/
 ---
 
-# Deploying Espectre on Seeed Studio XIAO ESP32 Series with ESPHome
+# Deploying ESPectre on the Seeed Studio XIAO ESP32 series with ESPHome
 
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image1.png" style={{width:1000, height:'auto'}}/></div>
+<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image1.png" alt="ESPectre on the Seeed Studio XIAO ESP32 series" style={{width:1000, height:'auto'}}/></div>
 
-**ESPectre is a motion detection system based on Wi-Fi spectre analysis (CSI), with native Home Assistant integration via ESPHome.** When someone moves in a room, they "disturb" the Wi-Fi waves traveling between the router and the sensor. It's like when you move your hand in front of a flashlight and see the shadow change. The [XIAO ESP32 board](https://www.seeedstudio.com/ESP32-Series-c-2580.html) "listens" to these changes and understands if there's movement.
+**Turn a [XIAO ESP32 board](https://www.seeedstudio.com/ESP32-Series-c-2580.html) into a motion sensor with ESPectre and ESPHome.** When someone moves in a room, the Wi-Fi signals traveling between the router and the XIAO change. It's like when you move your hand in front of a flashlight and see the shadow change. ESPectre measures these changes using Channel State Information (CSI) from the board's Wi-Fi connection.
 
+Original guide by **Carla Guo**. XIAO configuration adapted from [ESPectre](https://espectre.dev/) by Francesco Pace.
 
-## Feature
+## Features {#feature}
 
-- **Wi-Fi-based motion detection**: Detects human movement using Wi-Fi signals only — no cameras, no microphones, ensuring full privacy
-- **Minimal hardware, fast setup**: Requires just a XIAO ESP32 board and can be set up in 10–15 minutes, with a total cost of around $7
-- **Completely non-intrusive**: No wearables or physical sensors needed — users don’t have to carry or wear anything
-- **Works through walls**: Wi-Fi signals penetrate walls, enabling reliable motion detection across rooms
+- **Wi-Fi motion detection.** Use the XIAO and your existing router. You don't need a camera, microphone, or wearable device.
+- **Local processing.** The XIAO detects motion even when Home Assistant is offline. You can watch the readings in a terminal.
+- **Home Assistant integration.** Trigger automations, adjust sensitivity, and recalibrate the sensor without reinstalling the firmware.
 
 ## What You Need
 
 ### Hardware
 
-- **2.4GHz Wi-Fi Router** - the one you already have at home works fine
-- [**ESP32 with CSI support**](https://www.seeedstudio.com/ESP32-Series-c-2580.html) - XIAO ESP32-C3 / XIAO ESP32-C6 / XIAO ESP32-S3, XIAO ESP32-C5 supported experimentally.
+- A XIAO ESP32-C3, C5, C6, or S3 and a USB-C data cable. If your board requires an external antenna, attach it before powering the board.
+- A 2.4 GHz Wi-Fi network with IPv4. For this example, the Wi-Fi gateway needs to respond to pings.
 
-### Software (All Free)
+### Software {#software-all-free}
 
-- **Python 3.12** (⚠️ Python 3.14 has known issues with ESPHome)
-- **ESPHome** (integrated in Home Assistant or standalone)
-- **Home Assistant** (on Raspberry Pi, PC, NAS, or cloud.It is recommended, but optional)
+- [ESPHome 2026.12.0 or later](https://esphome.io/install/). Choose Device Builder for a graphical interface or the command-line tool to work in a terminal.
+- Home Assistant on the same local network if you want to set up automations.
 
 ## Quick Start
 
+**Upgrading an existing sensor?** Back up your YAML and secrets first. If you use Home Assistant, [update it to 2026.9.0 or later](https://esphome.io/blog/2026/12/16/esphome-2026-12/#upgrade-checklist) before installing the firmware. Earlier versions can recreate entities and remove associated helpers.
+
 ### 1. Install ESPHome
 
-```bash
-# Create virtual environment (recommended)
-python3 -m venv venv
-source venv/bin/activate  # On macOS/Linux
-# venv\Scripts\activate   # On Windows
+If you already have ESPHome 2026.12.0 or later, go to [step 2](#2-download-a-configuration-file). For a new installation, choose [ESPHome Device Builder](https://esphome.io/install/) in Home Assistant or on your computer, or follow the terminal instructions below. You only need one of these options.
 
-# Install ESPHome
-pip install esphome
+<details>
+<summary>Install the command-line tool in a Python virtual environment</summary>
+
+Use Python 3.12 or later. Open a terminal in your project directory and run the commands for your operating system.
+
+**macOS or Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "esphome>=2026.12.0"
 ```
 
-The reason we recommend downloading and running ESPHome on a computer terminal, rather than directly within Home Assistant, is that the binary files generated by PlatformIO (PIO) are quite large. The Home Assistant environment is unable to handle such large temporary and system files reliably, which can ultimately cause the build or deployment process to fail.
+**Windows PowerShell**
 
-For example, during our testing we observed the following message:
->We found 1.63GB of unnecessary PlatformIO system data (temporary files, unnecessary packages, etc.). Use pio system prune --dry-run to list them or pio system prune to save disk space.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install "esphome>=2026.12.0"
+```
 
+Run `esphome version` to check the installation. If you open a new terminal, activate the environment again before running ESPHome commands.
+
+</details>
 
 ### 2. Download a configuration file
 
-Download the example configuration for your hardware:
+<a href="/downloads/espectre-xiao.yaml" download="espectre-xiao.yaml">Download espectre-xiao.yaml</a>
 
-| Platform | Configuration File | CPU | WiFi | PSRAM | Status |
-|----------|-------------------|-----|------|-------|--------|
-| **XIAO ESP32-C6** | [espectre-c6.yaml](https://github.com/Seeed-Studio/OSHW-XIAO-Series/tree/main/project/XIAO_ESP32_CSI_Espectre/examples/espectre-c6.yaml) | RISC-V @ 160MHz | WiFi 6 | ❌ | ✅ Tested |
-| **XIAO ESP32-S3** | [espectre-s3.yaml](https://github.com/Seeed-Studio/OSHW-XIAO-Series/tree/main/project/XIAO_ESP32_CSI_Espectre/examples/espectre-s3.yaml) | Xtensa @ 240MHz | WiFi 4 | ✅ 8MB | ✅ Tested |
-| **XIAO ESP32-C3** | [espectre-c3.yaml](https://github.com/Seeed-Studio/OSHW-XIAO-Series/tree/main/project/XIAO_ESP32_CSI_Espectre/examples/espectre-c3.yaml) | RISC-V @ 160MHz | WiFi 4 | ❌ | ✅ Tested ² |
-| **XIAO ESP32-C5** | [espectre-c5.yaml](https://github.com/Seeed-Studio/OSHW-XIAO-Series/tree/main/project/XIAO_ESP32_CSI_Espectre/examples/espectre-c5.yaml) | RISC-V @ 240MHz | WiFi 6 | ❌ | ⚠️ Experimental ¹ |
+This file covers all four boards and uses [ESPHome's built-in ESPectre component](https://esphome.io/components/espectre/). During the first build, ESPHome downloads a compatible SDK from the [Espressif Component Registry](https://components.espressif.com/components/francescopace/espectre).
 
-**Recommendations**:
-- **XIAO ESP32-C6**: Best for WiFi 6 environments, standard motion detection
-- **XIAO ESP32-S3**: Best for advanced applications, future ML features (more memory)
-- **XIAO ESP32-C3**: Budget-friendly option
+In [Device Builder](https://esphome.io/install/getting-started/), create a device, choose **Import from File**, and select the downloaded YAML. Open **Edit**. If you use the command line, open the file in a text editor.
 
-These files are pre-configured to download the component automatically from GitHub.
+Set `xiao_board` under `substitutions` to match the model printed on your board. The example defaults to the C6.
 
-> ⚠️ **Experimental platforms**: ESP32-S2 and ESP32-C5 have CSI support but have not been extensively tested. 
->
-> ESP32-C5: `improv_serial` (USB provisioning) not yet supported by ESPHome. Use BLE or WiFi AP provisioning instead.
+| Board | Value for `xiao_board` | CPU (max.) | Wi-Fi | Onboard PSRAM |
+| --- | --- | --- | --- | --- |
+| [XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) | `seeed_xiao_esp32c6` | RISC-V, 160 MHz | Wi-Fi 6 | None |
+| [XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) | `seeed_xiao_esp32s3` | Xtensa LX7, 240 MHz | Wi-Fi 4 | 8 MB |
+| [XIAO ESP32-C3](https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/) | `seeed_xiao_esp32c3` | RISC-V, 160 MHz | Wi-Fi 4 | None |
+| [XIAO ESP32-C5](https://wiki.seeedstudio.com/xiao_esp32c5_getting_started/) | `seeed_xiao_esp32c5` | RISC-V, 240 MHz | Wi-Fi 6 | 8 MB |
 
-### 3. Build and flash
+The C5 also supports 5 GHz. For this walkthrough, use a 2.4 GHz network with any of the four boards. The example runs without PSRAM.
 
-```bash
-cd examples
-esphome run espectre-c5.yaml  # or espectre-s3.yaml
+**Moving from the external component?** If your old YAML loads `espectre` under `external_components`, start with the downloaded file. Keep its top-level `espectre:` block and leave out the old Git source. To reuse your hostname, copy your previous `esphome.name`. Record any custom detection settings before flashing and check the [built-in component options](https://esphome.io/components/espectre/) before reapplying them.
+
+### 3. Configure Wi-Fi and encryption {#4-configure-wifi}
+
+Set the Wi-Fi credentials **before** installing the firmware. This example does not start a fallback access point. If you're setting up [several sensors](#single-or-multiple-sensors), give each board its own name and key now.
+
+Open **Secrets** in Device Builder or create `secrets.yaml` beside `espectre-xiao.yaml` on your computer. Reuse existing Wi-Fi entries if they match your network. Add any missing entries and replace the placeholders.
+
+```yaml
+wifi_ssid: "Your Wi-Fi network name"
+wifi_password: "Your Wi-Fi password"
+xiao_api_key: "Your base64-encoded 32-byte key"
 ```
 
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image2.png" style={{width:1000, height:'auto'}}/></div>
+If the board already has an API encryption key, reuse it for `xiao_api_key`. If you need a new key, copy the one generated in your browser on [ESPHome's Native API page](https://esphome.io/components/api/) or run `openssl rand -base64 32` in a terminal. Paste the key between the quotes. It protects the Home Assistant connection and over-the-air updates. Keep `secrets.yaml` private.
 
+### 4. Build and flash {#3-build-and-flash}
 
-### 4. Configure WiFi
+Connect the XIAO to your computer. In Device Builder, save the configuration, select **Install**, and follow the USB installation prompts. Select your XIAO's serial port.
 
-After flashing, configure WiFi using one of these methods:
+If you use the command line, run these commands from the directory containing both YAML files. Select the USB serial port when prompted.
 
-| Method | How |
-|--------|-----|
-| **BLE** (easiest) | Use ESPHome app or Home Assistant Companion app |
-| **USB** | Go to [web.esphome.io](https://web.esphome.io) → Connect → Configure WiFi (XIAO ESP32-C5 not recommended) |
-| **Captive Portal** | Connect to "ESPectre Fallback" WiFi → http://192.168.4.1|
+```bash
+esphome config espectre-xiao.yaml
+esphome run espectre-xiao.yaml --no-logs
+```
 
-To integrate your XIAO ESP32 device into Home Assistant, you need to configure it to use the same local area network as Home Assistant.
-
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image3.png" style={{width:400, height:'auto'}}/></div>
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image4.png" style={{width:1000, height:'auto'}}/></div>
-
-That's it! The device will be automatically discovered by Home Assistant.
+The board connects to Wi-Fi using the credentials you supplied before installation. If it stays offline, check the network name and password in `secrets.yaml`, then install again over USB.
 
 ### 5. Place the Sensor
 
-Optimal sensor placement is crucial for reliable movement detection. Recommended Distance from Router, optimal range: 3-8 meters
+Start about 3–8 m from the access point. The best position depends on the layout of the room and where you want to detect movement.
 
-| Distance | Signal | Multipath | Sensitivity | Noise | Recommendation |
-|----------|--------|-----------|-------------|-------|----------------|
-| < 2m | Too strong | Minimal | Low | Low | ❌ Too close |
-| 3-8m | Strong | Good | High | Low | ✅ **Optimal** |
-| > 10-15m | Weak | Variable | Low | High | ❌ Too far |
-
->**Placement Tips**
+> **Placement tips**
 >
->Do:
->- Position sensor in the area to monitor (not necessarily in direct line with router)
->- Height: 1-1.5 meters from ground (desk/table height)
->- External antenna: Use IPEX connector for better reception
->
->Don't:
->- Avoid metal obstacles between router and sensor (refrigerators, metal cabinets)
->- Avoid corners or enclosed spaces (reduces multipath diversity)
+> - Try a desk or shelf about 1–1.5 m above the floor, near the path people walk. The XIAO can also pick up signals reflected by walls and furniture.
+> - Secure the board and cable. Keep the antenna clear of metal cabinets, refrigerators, and other large obstacles.
+> - Avoid enclosed spaces and corners far from the walking path. A nearby fan or a moving curtain can trigger the sensor.
 
+Restart the XIAO in its final position. Keep the room still while the default Lightweight detector [calibrates](#automatic-subcarrier-selection). This usually takes about 10 seconds and can take up to 30 seconds if there is movement. **Motion** can be `unknown` during calibration. If it stays `unknown`, check that the board is connected to Wi-Fi and the gateway responds to pings.
+
+For Home Assistant, continue to [step 6](#6-home-assistant-integration).
+
+**To check readings in a terminal**, run this command from the directory containing both YAML files. Replace `espectre-xiao.local` with the board's IP address if you changed its name or local discovery fails.
+
+```bash
+esphome logs espectre-xiao.yaml --device espectre-xiao.local --states
+```
+
+Leave the terminal open while you [test motion detection in step 7](#7-configuration-parameters). Press **Ctrl+C** to exit when you're done.
 
 ### 6. Home Assistant Integration
 
-ESPHome provides **automatic Home Assistant integration**. Once the device is flashed and connected to WiFi:
+1. In Home Assistant, open **Settings → Devices & services**.
+2. Look for your XIAO under **Discovered**. Select **Add** or **Configure** on its ESPHome card. If the board does not appear, choose **Add integration → ESPHome** and enter its IP address and port `6053`.
+3. When asked for the encryption key, paste the key you set for this board in step 3.
+4. Open the device (**ESPectre XIAO** by default) and wait for **Calibrating** to turn off.
 
-1. Home Assistant will automatically discover the device
-2. Go to **Settings** → **Devices & Services** → **ESPHome**
-3. Click **Configure** on the discovered device
-4. All sensors will be automatically added
+<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image5.png" alt="Home Assistant Integrations page with the discovered ESPectre device highlighted" style={{width:1000, height:'auto'}}/></div>
 
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image5.png" style={{width:1000, height:'auto'}}/></div>
-<div style={{textAlign:'center'}}><img src="https://files.seeedstudio.com/wiki/XIAO_ESP32_Espectre/image6.png" style={{width:1000, height:'auto'}}/></div>
+*The original screenshot shows an ESPectre card with an Add button. The device name and button label may differ on your system.*
 
-- Please calibrate the device before use. Simply press the `Calibrate` button; the button status will automatically reset once calibration is complete. Note: The room must be unoccupied during calibration.
+| Entity | Type | What it does |
+| --- | --- | --- |
+| **Motion** | Binary sensor | Turns on when the XIAO detects movement. Use it to trigger automations. |
+| **Movement Score** | Sensor | Shows the detector's score from 0 to 1. |
+| **Threshold** | Number | Sets the score above which a reading counts toward motion. |
+| **Calibrating** | Binary sensor | Stays on while the detector calibrates. |
+| **Recalibrate** | Button | Starts a new calibration. |
 
-- If you find that Home Assistant can detect the Espectre device but fails to add it successfully, simply try lowering the `traffic_generator_rate`.
+If you upgraded an existing sensor, check the entity IDs in your automations and dashboards.
 
-> When collecting CSI data, the CPU operates under a high interrupt load (100 times per second or more). As a result, resource contention occurs between the CSI data collection process and the Home Assistant communication tasks, either at the hardware level or due to limited network bandwidth.
+### 7. Test and tune motion detection {#7-configuration-parameters}
 
+Walk through the area you want to monitor. **Movement Score** should rise and **Motion** should turn on. Stand still and check that motion clears. Try the same test just outside the area to check for unwanted detections.
 
-- For further automation examples, dashboard examples, and more setup detials, please refer to [SETUP.md](https://github.com/Seeed-Studio/OSHW-XIAO-Series/blob/main/project/XIAO_ESP32_CSI_Espectre/SETUP.md).
+If the sensor misses movement, try another [sensor position](https://espectre.dev/guides/placement/) and restart the board.
 
-### 7. Configuration Parameters
+In Home Assistant, open the device to adjust detection.
 
-If you find the accuracy unsatisfactory, you can fine-tune it manually by adjusting the parameters in the YAML file under the `espectre:` section. After adjustments, rebuild and upload the file.
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `traffic_generator_rate` | int | 100 | Packets/sec for CSI generation (0=disabled, use external traffic) |
-| `traffic_generator_mode` | string | dns | Traffic generator mode: `dns` (UDP queries) or `ping` (ICMP) |
-| `publish_interval` | int | auto | Packets between sensor updates (default: same as traffic_generator_rate, or 100 if traffic is 0) |
-| `segmentation_threshold` | float | 1.0 | Motion sensitivity (lower=more sensitive) |
-| `segmentation_window_size` | int | 50 | Moving variance window in packets |
-| `selected_subcarriers` | list | auto | Fixed subcarriers (omit for auto-calibration) |
-| `lowpass_enabled` | bool | false | Enable low-pass filter for noise reduction |
-| `lowpass_cutoff` | float | 11.0 | Low-pass filter cutoff frequency in Hz (5-20) |
-| `hampel_enabled` | bool | false | Enable Hampel outlier filter |
-| `hampel_window` | int | 7 | Hampel filter window size |
-| `hampel_threshold` | float | 4.0 | Hampel filter sensitivity (MAD multiplier) |
-| `gain_lock` | string | auto | AGC/FFT gain lock: `auto`, `enabled`, `disabled` |
-
-For detailed parameter tuning (ranges, recommended values, troubleshooting), see [TUNING.md](https://github.com/Seeed-Studio/OSHW-XIAO-Series/blob/main/project/XIAO_ESP32_CSI_Espectre/TUNING.md).
-
+- Lower **Threshold** in small steps for missed movement. Raise it for false alarms. The range is 0–1. Manual changes last until the next calibration or restart.
+- After rearranging furniture, press **Recalibrate** and keep the room still until **Calibrating** turns off.
 
 ## System Architecture
 
 ### Processing Pipeline
 
-ESPectre uses a focused processing pipeline for motion detection:
+While connected to Wi-Fi, the XIAO pings the gateway. The replies let it measure how the signal changes as people move around the room.
 
-```
-┌─────────────┐
-│  CSI Data   │  Raw Wi-Fi Channel State Information
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│  Gain Lock  │  AGC/FFT stabilization (~3 seconds)
-│             │  Locks hardware gain for stable measurements
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│    Auto     │  Automatic subcarrier selection (once at boot)
-│ Calibration │  Selects optimal 12 subcarriers via NBVI
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│Normalization│  Attenuate if baseline > 0.25 (always enabled)
-│             │  Prevents extreme motion values
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│   Hampel    │  Turbulence outlier removal
-│   Filter    │  (optional, disabled by default)
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│  Low-pass   │  Noise reduction (smoothing)
-│   Filter    │  (optional, disabled by default)
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│Segmentation │  MVS algorithm
-│    (MVS)    │  IDLE ↔ MOTION
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│ Home        │  Native ESPHome integration
-│ Assistant   │  Binary sensor + Movement/Threshold
-└─────────────┘
+```text
+┌─────────────────┐
+│    CSI Data     │  The XIAO measures the Wi-Fi channel.
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│   Lightweight   │  Calibration sets a threshold for the room.
+│    detector     │  The detector calculates a movement score.
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│     Motion      │  Consecutive readings above or below the
+│                 │  threshold turn the motion sensor on or off.
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│   ESPHome API   │  Read the results in Home Assistant or
+│                 │  from the command line.
+└─────────────────┘
 ```
 
 ### Single or Multiple Sensors
@@ -250,34 +223,30 @@ ESPectre uses a focused processing pipeline for motion detection:
          └────────────────────┘
 ```
 
-Each sensor is automatically discovered by Home Assistant with:
-- Binary sensor for motion detection
-- Movement score sensor
-- Adjustable threshold (number entity)
+For one room, start with a single XIAO. To cover several rooms, connect each board to Home Assistant and calibrate it in its final position.
 
-### Automatic Subcarrier Selection
+Make a separate copy of the YAML for each board.
 
-ESPectre implements the **NBVI (Normalized Baseline Variability Index)** algorithm for automatic subcarrier selection, achieving near-optimal performance (F1=98.2%) with **zero manual configuration**.
+- Give each copy a unique `esphome.name`, such as `espectre-hall` or `espectre-office`. Set `friendly_name` to a label you can recognize in Home Assistant.
+- Use a different API key for each board. If you share one `secrets.yaml`, give each key its own entry. For example, use `!secret hall_api_key` in the hallway copy and `!secret office_api_key` in the office copy.
 
-> ⚠️ **IMPORTANT**: Keep the room **quiet and still** for 10 seconds after device boot. The auto-calibration runs during this time and movement will affect detection accuracy.
+### Automatic calibration {#automatic-subcarrier-selection}
 
-For NBVI algorithm details, see [ALGORITHMS.md](https://github.com/Seeed-Studio/OSHW-XIAO-Series/blob/main/project/XIAO_ESP32_CSI_Espectre/ALGORITHMS.md).
+A Wi-Fi channel contains many narrow frequency bands called subcarriers. The Lightweight detector samples a fixed set of subcarriers. During calibration, it measures how much the signal varies in a still room and uses that baseline to set the motion threshold.
 
 ## What You Can Do With It
 
-- **Home security**: Get an alert if someone enters while you're away
-- **Elderly care**: Monitor activity to detect falls or prolonged inactivity
-- **Smart automation**: Turn on lights/heating only when someone is present
-- **Energy saving**: Automatically turn off devices in empty rooms
-- **Child monitoring**: Alert if they leave the room during the night
-- **Climate control**: Heat/cool only occupied zones
+- **Hallway lighting.** Turn on a light when **Motion** turns on. Switch it off after five minutes without movement.
+- **Activity notifications.** Have Home Assistant send a notification when the sensor detects movement in your workshop while you're away.
+- **Room activity.** Compare motion events from several rooms in the Home Assistant history view.
 
+A person sitting still may stop triggering the sensor. Use motion events to start an automation and allow for pauses before switching anything off.
 
 ## Technical Deep Dive
 
-For algorithm details (MVS, NBVI, Hampel filter), see [ALGORITHMS.md](https://github.com/Seeed-Studio/OSHW-XIAO-Series/blob/main/project/XIAO_ESP32_CSI_Espectre/ALGORITHMS.md).
-
-For performance metrics (confusion matrix, F1-score, benchmarks), see [PERFORMANCE.md](https://github.com/Seeed-Studio/OSHW-XIAO-Series/blob/main/project/XIAO_ESP32_CSI_Espectre/PERFORMANCE.md).
+- [ESPHome's ESPectre component](https://esphome.io/components/espectre/) explains traffic sources, detection algorithms, and the settings that control how quickly **Motion** turns on and off.
+- [Home Assistant's ESPHome integration](https://www.home-assistant.io/integrations/esphome/) explains discovery and manual pairing.
+- [Seeed Studio's XIAO ESP32 CSI reference project](https://github.com/Seeed-Studio/OSHW-XIAO-Series/tree/main/projects/reference-projects/XIAO_ESP32_CSI_Espectre) provides additional background. For this walkthrough, use the [YAML in step 2](#2-download-a-configuration-file).
 
 ## Tech Support & Product Discussion
 
